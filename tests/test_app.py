@@ -20,6 +20,14 @@ class TodoServiceTestCase(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.get_json(), {"status": "ok"})
 
+    def test_index_page(self):
+        response = self.client.get("/")
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("text/html", response.content_type)
+        page = response.get_data(as_text=True)
+        self.assertIn("Todo 便利贴", page)
+        self.assertIn("新增便利贴", page)
+
     def test_crud_flow(self):
         create_response = self.client.post("/todos", json={"title": "学习 Docker"})
         self.assertEqual(create_response.status_code, 201)
