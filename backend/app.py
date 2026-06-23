@@ -62,13 +62,6 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
             abort(404, description=f"Todo {todo_id} 不存在")
         return row
 
-    @app.after_request
-    def add_cors_headers(response):
-        response.headers["Access-Control-Allow-Origin"] = "*"
-        response.headers["Access-Control-Allow-Headers"] = "Content-Type"
-        response.headers["Access-Control-Allow-Methods"] = "GET,POST,PUT,DELETE,OPTIONS"
-        return response
-
     @app.teardown_appcontext
     def close_db(_: Exception | None) -> None:
         db = g.pop("db", None)
@@ -85,15 +78,51 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
         return jsonify(
             {
                 "service": "todo-backend",
-                "mode": "api-only",
-                "frontend": "请访问 frontend 服务，例如 http://<host>:8080",
+                "mode": "api-behind-nginx",
+                "frontend": "请通过 Nginx 统一入口访问，例如 http://<host>:8080",
                 "endpoints": [
-                    "GET /api/health",
-                    "GET /api/todos",
-                    "GET /api/todos/<id>",
-                    "POST /api/todos",
-                    "PUT /api/todos/<id>",
-                    "DELETE /api/todos/<id>",
+                    {
+                        "name": "health_check",
+                        "method": "GET",
+                        "path": "/api/health",
+                        "purpose": "检查后端 API 是否可用",
+                    },
+                    {
+                        "name": "list_todos",
+                        "method": "GET",
+                        "path": "/api/todos/list",
+                        "purpose": "获取全部 Todo 列表",
+                    },
+                    {
+                        "name": "get_todo_detail",
+                        "method": "GET",
+                        "path": "/api/todos/<todo_id>/detail",
+                        "purpose": "获取单条 Todo 详情",
+                    },
+                    {
+                        "name": "create_todo",
+                        "method": "POST",
+                        "path": "/api/todos/create",
+                        "purpose": "创建一条新的 Todo",
+                    },
+                    {
+                        "name": "update_todo_content",
+                        "method": "PUT",
+                        "path": "/api/todos/<todo_id>/content",
+                        "purpose": "更新 Todo 文本内容",
+                    },
+                    {
+                        "name": "update_todo_status",
+                        "method": "PUT",
+                        "path": "/api/todos/<todo_id>/status",
+                        "purpose": "更新 Todo 完成状态",
+                    },
+                    {
+                        "name": "delete_todo",
+                        "method": "DELETE",
+                        "path": "/api/todos/<todo_id>/delete",
+                        "purpose": "删除一条 Todo",
+                    },
                 ],
             }
         )
@@ -102,18 +131,18 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
     def health_check():
         return jsonify({"status": "ok"})
 
-    @app.get("/api/todos")
+    @app.get("/api/todos/list")
     def list_todos():
         rows = get_db().execute(
             "SELECT id, title, completed, created_at, updated_at FROM todos ORDER BY id DESC"
         ).fetchall()
         return jsonify([row_to_dict(row) for row in rows])
 
-    @app.get("/api/todos/<int:todo_id>")
+    @app.get("/api/todos/<int:todo_id>/detail")
     def get_todo(todo_id: int):
         return jsonify(row_to_dict(fetch_todo_or_404(todo_id)))
 
-    @app.post("/api/todos")
+    @app.post("/api/todos/create")
     def create_todo():
         payload = request.get_json(silent=True) or {}
         title = (payload.get("title") or "").strip()
@@ -131,40 +160,46 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
         todo = fetch_todo_or_404(cursor.lastrowid)
         return jsonify(row_to_dict(todo)), 201
 
-    @app.put("/api/todos/<int:todo_id>")
-    def update_todo(todo_id: int):
+    @app.put("/api/todos/<int:todo_id>/content")
+    def update_todo_content(todo_id: int):
         fetch_todo_or_404(todo_id)
         payload = request.get_json(silent=True) or {}
-
         title = payload.get("title")
-        completed = payload.get("completed")
 
-        updates: list[str] = []
-        values: list[Any] = []
+        if title is None:
+            abort(400, description="title 字段不能为空")
 
-        if title is not None:
-            title = str(title).strip()
-            if not title:
-                abort(400, description="title 不能为空")
-            updates.append("title = ?")
-            values.append(title)
-
-        if completed is not None:
-            updates.append("completed = ?")
-            values.append(int(bool(completed)))
-
-        if not updates:
-            abort(400, description="至少提供一个可更新字段")
-
-        updates.append("updated_at = CURRENT_TIMESTAMP")
-        values.append(todo_id)
+        title = str(title).strip()
+        if not title:
+            abort(400, description="title 不能为空")
 
         db = get_db()
-        db.execute(f"UPDATE todos SET {', '.join(updates)} WHERE id = ?", values)
+        db.execute(
+            "UPDATE todos SET title = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?",
+            (title, todo_id),
+        )
         db.commit()
         return jsonify(row_to_dict(fetch_todo_or_404(todo_id)))
 
-    @app.delete("/api/todos/<int:todo_id>")
+    @app.put("/api/todos/<int:todo_id>/status")
+    def update_todo_status(todo_id: int):
+        fetch_todo_or_404(todo_id)
+        payload = request.get_json(silent=True) or {}
+
+        if "completed" not in payload:
+            abort(400, description="completed 字段不能为空")
+
+        completed = int(bool(payload.get("completed")))
+
+        db = get_db()
+        db.execute(
+            "UPDATE todos SET completed = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?",
+            (completed, todo_id),
+        )
+        db.commit()
+        return jsonify(row_to_dict(fetch_todo_or_404(todo_id)))
+
+    @app.delete("/api/todos/<int:todo_id>/delete")
     def delete_todo(todo_id: int):
         fetch_todo_or_404(todo_id)
         db = get_db()

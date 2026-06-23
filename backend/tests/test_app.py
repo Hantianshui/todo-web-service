@@ -20,7 +20,8 @@ class TodoServiceTestCase(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         payload = response.get_json()
         self.assertEqual(payload["service"], "todo-backend")
-        self.assertEqual(payload["mode"], "api-only")
+        self.assertEqual(payload["mode"], "api-behind-nginx")
+        self.assertTrue(any(item["path"] == "/api/todos/create" for item in payload["endpoints"]))
 
     def test_health_check(self):
         response = self.client.get("/api/health")
@@ -28,7 +29,7 @@ class TodoServiceTestCase(unittest.TestCase):
         self.assertEqual(response.get_json(), {"status": "ok"})
 
     def test_crud_flow(self):
-        create_response = self.client.post("/api/todos", json={"title": "学习前后端分离"})
+        create_response = self.client.post("/api/todos/create", json={"title": "学习前后端分离"})
         self.assertEqual(create_response.status_code, 201)
         created = create_response.get_json()
         self.assertEqual(created["title"], "学习前后端分离")
@@ -36,29 +37,35 @@ class TodoServiceTestCase(unittest.TestCase):
 
         todo_id = created["id"]
 
-        list_response = self.client.get("/api/todos")
+        list_response = self.client.get("/api/todos/list")
         self.assertEqual(list_response.status_code, 200)
         listed = list_response.get_json()
         self.assertEqual(len(listed), 1)
         self.assertEqual(listed[0]["id"], todo_id)
 
         update_response = self.client.put(
-            f"/api/todos/{todo_id}", json={"completed": True, "title": "学习前后端分离部署"}
+            f"/api/todos/{todo_id}/content", json={"title": "学习前后端分离部署"}
         )
         self.assertEqual(update_response.status_code, 200)
         updated = update_response.get_json()
-        self.assertTrue(updated["completed"])
         self.assertEqual(updated["title"], "学习前后端分离部署")
 
-        get_response = self.client.get(f"/api/todos/{todo_id}")
+        status_response = self.client.put(
+            f"/api/todos/{todo_id}/status", json={"completed": True}
+        )
+        self.assertEqual(status_response.status_code, 200)
+        status_updated = status_response.get_json()
+        self.assertTrue(status_updated["completed"])
+
+        get_response = self.client.get(f"/api/todos/{todo_id}/detail")
         self.assertEqual(get_response.status_code, 200)
         fetched = get_response.get_json()
         self.assertEqual(fetched["id"], todo_id)
 
-        delete_response = self.client.delete(f"/api/todos/{todo_id}")
+        delete_response = self.client.delete(f"/api/todos/{todo_id}/delete")
         self.assertEqual(delete_response.status_code, 200)
 
-        missing_response = self.client.get(f"/api/todos/{todo_id}")
+        missing_response = self.client.get(f"/api/todos/{todo_id}/detail")
         self.assertEqual(missing_response.status_code, 404)
 
 

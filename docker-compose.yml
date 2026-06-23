@@ -3,24 +3,20 @@ services:
     build:
       context: ./backend
     working_dir: /app
-    ports:
-      - "8000:8000"
     volumes:
       - ./backend:/app
     environment:
       PORT: "8000"
+    expose:
+      - "8000"
     command: >-
       sh -c "pip install --no-cache-dir -r requirements.txt && python app.py"
 
-  frontend:
+  nginx:
     build:
-      context: ./frontend
-    working_dir: /app
+      context: .
+      dockerfile: nginx/Dockerfile
     ports:
-      - "8080:8080"
-    volumes:
-      - ./frontend:/app
+      - "8080:80"
     depends_on:
       - backend
-    command: >-
-      python -m http.server 8080 --directory /app

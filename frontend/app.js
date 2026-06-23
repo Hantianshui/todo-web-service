@@ -1,4 +1,4 @@
-const API_BASE = `${window.location.protocol}//${window.location.hostname}:8000/api`;
+const API_BASE = '/api';
 
 const notesEl = document.getElementById('notes');
 const statusEl = document.getElementById('status');
@@ -8,7 +8,7 @@ const addBtnEl = document.getElementById('add-btn');
 const apiOriginEl = document.getElementById('api-origin');
 const frontendOriginEl = document.getElementById('frontend-origin');
 
-apiOriginEl.textContent = API_BASE;
+apiOriginEl.textContent = `${window.location.origin}${API_BASE}`;
 frontendOriginEl.textContent = window.location.origin;
 
 function setStatus(message, isError = false) {
@@ -66,7 +66,7 @@ function renderNotes(todos) {
 
 async function loadTodos() {
   try {
-    const todos = await api('/todos');
+    const todos = await api('/todos/list');
     renderNotes(todos);
     setStatus('');
   } catch (error) {
@@ -84,7 +84,7 @@ async function createTodo() {
 
   addBtnEl.disabled = true;
   try {
-    await api('/todos', {
+    await api('/todos/create', {
       method: 'POST',
       body: JSON.stringify({ title }),
     });
@@ -111,9 +111,13 @@ async function saveTodo(id, button) {
 
   button.disabled = true;
   try {
-    await api(`/todos/${id}`, {
+    await api(`/todos/${id}/content`, {
       method: 'PUT',
-      body: JSON.stringify({ title, completed: checkbox.checked }),
+      body: JSON.stringify({ title }),
+    });
+    await api(`/todos/${id}/status`, {
+      method: 'PUT',
+      body: JSON.stringify({ completed: checkbox.checked }),
     });
     setStatus(`便利贴 #${id} 已保存`);
     await loadTodos();
@@ -126,7 +130,7 @@ async function saveTodo(id, button) {
 
 async function toggleTodo(id, completed) {
   try {
-    await api(`/todos/${id}`, {
+    await api(`/todos/${id}/status`, {
       method: 'PUT',
       body: JSON.stringify({ completed }),
     });
@@ -143,7 +147,7 @@ async function removeTodo(id, button) {
   }
   button.disabled = true;
   try {
-    await api(`/todos/${id}`, { method: 'DELETE' });
+    await api(`/todos/${id}/delete`, { method: 'DELETE' });
     setStatus(`便利贴 #${id} 已删除`);
     await loadTodos();
   } catch (error) {
