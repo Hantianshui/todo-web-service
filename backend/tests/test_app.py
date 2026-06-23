@@ -22,6 +22,20 @@ class TodoServiceTestCase(unittest.TestCase):
         self.assertEqual(payload["service"], "todo-backend")
         self.assertEqual(payload["mode"], "api-behind-nginx")
         self.assertTrue(any(item["path"] == "/api/todos/create" for item in payload["endpoints"]))
+        self.assertEqual(payload["docs"], "/api/docs")
+
+    def test_openapi_endpoints(self):
+        docs_response = self.client.get("/api/docs")
+        self.assertEqual(docs_response.status_code, 200)
+        self.assertIn("text/html", docs_response.content_type)
+        self.assertIn("SwaggerUIBundle", docs_response.get_data(as_text=True))
+
+        spec_response = self.client.get("/api/openapi.json")
+        self.assertEqual(spec_response.status_code, 200)
+        spec = spec_response.get_json()
+        self.assertEqual(spec["openapi"], "3.1.0")
+        self.assertIn("/api/todos/create", spec["paths"])
+        self.assertIn("/api/todos/{todo_id}/status", spec["paths"])
 
     def test_health_check(self):
         response = self.client.get("/api/health")

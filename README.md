@@ -40,6 +40,18 @@
 
 本项目刻意使用“**功能见名知意**”的接口定义，让每个接口的职责直接体现在路径中。
 
+### API 文档入口
+
+项目内置了 OpenAPI 文档与 Swagger UI：
+
+- Swagger UI：`/api/docs`
+- OpenAPI JSON：`/api/openapi.json`
+
+在统一入口下访问时：
+
+- `http://<host>:8080/api/docs`
+- `http://<host>:8080/api/openapi.json`
+
 | 方法 | 路径 | 功能 |
 |---|---|---|
 | GET | `/api/health` | 检查后端服务是否可用 |
