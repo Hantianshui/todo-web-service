@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Todo 便利贴</title>
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <main class="page">
+    <section class="hero">
+      <div>
+        <p class="eyebrow">Frontend</p>
+        <h1>Todo 便利贴</h1>
+        <p class="subtitle">这是独立前端页面，通过浏览器直接调用后端 API，支持新增、修改、删除和完成状态切换。</p>
+      </div>
+      <div class="panel info-card">
+        <div>前端地址：<strong id="frontend-origin">-</strong></div>
+        <div>后端 API：<strong id="api-origin">-</strong></div>
+      </div>
+    </section>
+
+    <section class="panel composer-panel">
+      <div class="composer">
+        <input id="new-todo" type="text" maxlength="200" placeholder="写下一条待办，例如：把项目改成前后端分离" />
+        <button id="add-btn" class="primary-btn">新增便利贴</button>
+      </div>
+      <div id="status" class="status"></div>
+      <div class="notes-header">
+        <strong>我的便利贴</strong>
+        <span id="summary" class="muted">加载中...</span>
+      </div>
+      <div id="notes"></div>
+    </section>
+  </main>
+
+  <script src="./app.js"></script>
+</body>
+</html>

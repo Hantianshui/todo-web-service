@@ -1,14 +1,26 @@
-version: "3.9"
-
 services:
-  todo-web:
-    image: python:3.11-slim
+  backend:
+    build:
+      context: ./backend
     working_dir: /app
     ports:
       - "8000:8000"
     volumes:
-      - ./:/app
+      - ./backend:/app
     environment:
       PORT: "8000"
     command: >-
       sh -c "pip install --no-cache-dir -r requirements.txt && python app.py"
+
+  frontend:
+    build:
+      context: ./frontend
+    working_dir: /app
+    ports:
+      - "8080:8080"
+    volumes:
+      - ./frontend:/app
+    depends_on:
+      - backend
+    command: >-
+      python -m http.server 8080 --directory /app
